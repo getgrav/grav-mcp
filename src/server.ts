@@ -25,11 +25,21 @@ export interface ServerConfig {
   pluginTools?: PluginToolsMode;
   /** Which core tool groups to load: 'all' (default), 'none', or a list of group names. */
   coreTools?: CoreToolsMode;
+  /**
+   * Folders the media upload tools may read `file_path` from. Empty (the
+   * default) turns file_path off; the HTTP transport always leaves it empty.
+   */
+  uploadRoots?: string[];
   /** Plugin tool definitions already loaded elsewhere, registered up front with no manifest fetch. */
   initialPluginTools?: McpToolDefinition[];
 }
 
-type ToolGroupRegistrar = (server: McpServer, client: GravClient, ensureInit: () => Promise<void>) => void;
+type ToolGroupRegistrar = (
+  server: McpServer,
+  client: GravClient,
+  ensureInit: () => Promise<void>,
+  config: ServerConfig,
+) => void;
 
 /** The core tool groups, by the name `--core-tools` takes. */
 export const CORE_TOOL_GROUPS: Record<string, ToolGroupRegistrar> = {
@@ -87,7 +97,7 @@ export function createServer(config: ServerConfig): McpServer {
   const coreTools = config.coreTools ?? 'all';
   for (const [group, register] of Object.entries(CORE_TOOL_GROUPS)) {
     if (coreTools === 'all' || (coreTools !== 'none' && coreTools.includes(group))) {
-      register(server, client, ensureInitialized);
+      register(server, client, ensureInitialized, config);
     }
   }
 

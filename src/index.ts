@@ -3,6 +3,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CORE_TOOL_GROUPS, createServer, type CoreToolsMode } from './server.js';
 import { GravApiError } from './client/error-mapper.js';
+import { parseUploadRoots } from './local-files.js';
 import {
   getPluginToolDefinitions,
   loadPluginTools,
@@ -17,6 +18,7 @@ interface CliConfig {
   port: number;
   pluginTools: PluginToolsMode;
   coreTools: CoreToolsMode;
+  uploadRoots: string[];
 }
 
 // Startup must not hang on an unreachable site: past this, the server starts
@@ -26,6 +28,7 @@ const PLUGIN_TOOLS_TIMEOUT_MS = 5000;
 function parseArgs(): CliConfig {
   const args = process.argv.slice(2);
   const parsed: Record<string, string> = {};
+  const uploadRootArgs: string[] = [];
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -43,6 +46,8 @@ function parseArgs(): CliConfig {
       parsed.pluginTools = args[++i];
     } else if (arg === '--core-tools' && args[i + 1]) {
       parsed.coreTools = args[++i];
+    } else if (arg === '--upload-root' && args[i + 1]) {
+      uploadRootArgs.push(args[++i]);
     } else if (arg === '--help' || arg === '-h') {
       printUsage();
       process.exit(0);
@@ -79,7 +84,19 @@ function parseArgs(): CliConfig {
     process.exit(1);
   }
 
-  return { url, apiKey, environment, transport, port, pluginTools, coreTools };
+  // file_path reads files on the machine grav-mcp runs on, which only means
+  // something to a local (stdio) client. Over HTTP it stays off.
+  let uploadRoots: string[] = [];
+  const uploadRootSpec = uploadRootArgs.length
+    ? uploadRootArgs
+    : [process.env.GRAV_MCP_UPLOAD_ROOTS ?? ''];
+  if (transport === 'stdio') {
+    uploadRoots = parseUploadRoots(uploadRootSpec);
+  } else if (uploadRootArgs.length || process.env.GRAV_MCP_UPLOAD_ROOTS) {
+    console.error('Warning: --upload-root is ignored with --transport http; file_path uploads only work over stdio.');
+  }
+
+  return { url, apiKey, environment, transport, port, pluginTools, coreTools, uploadRoots };
 }
 
 function parsePluginTools(value: string): PluginToolsMode {
@@ -193,6 +210,7 @@ async function main(): Promise<void> {
     environment: config.environment,
     pluginTools: config.pluginTools,
     coreTools: config.coreTools,
+    uploadRoots: config.uploadRoots,
   };
   const server = createServer(serverConfig);
 

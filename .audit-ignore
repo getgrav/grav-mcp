@@ -72,3 +72,7 @@ POST /pages/{route}/sync
 
 # --- Single webhook GET: covered by manage_webhook implicit list/get; explicit GET endpoint not separately useful ---
 GET /webhooks/{id}
+
+# --- Upload links: opened by a person in a browser, the token is the credential ---
+GET  /upload-links/{token}
+POST /upload-links/{token}

@@ -15,6 +15,9 @@ export function toolError(message: string, hint?: string): CallToolResult {
   };
 }
 
+/** A problem with the tool's arguments, reported to the agent as is. */
+export class ToolInputError extends Error {}
+
 export async function handleToolCall(
   ensureInit: () => Promise<void>,
   fn: () => Promise<CallToolResult>,
@@ -25,6 +28,9 @@ export async function handleToolCall(
   } catch (error) {
     if (error instanceof GravApiError) {
       return toolError(error.message, error.hint);
+    }
+    if (error instanceof ToolInputError) {
+      return toolError(error.message);
     }
     const msg = error instanceof Error ? error.message : String(error);
     return toolError(`Unexpected error: ${msg}`);

@@ -1,3 +1,11 @@
+# v0.1.6
+## 12/10/2026
+
+1. [](#new)
+    * `upload_page_media` and `upload_site_media` can now upload a file from disk with `file_path`, so an image attached in a chat goes straight onto a page or into site media. grav-mcp reads the file and sends it itself, so the model no longer has to produce the whole file as base64 (impractical beyond a few KB). Works with local and remote sites alike, whenever grav-mcp runs on the machine that has the file. Only images, video, audio and PDFs, and only from the upload folders (`--upload-root` / `GRAV_MCP_UPLOAD_ROOTS`; by default chat attachments, Desktop, Downloads, Pictures and the working directory), never hidden files, so a misled agent can't publish `~/.ssh` keys or a `.env`. Off over the HTTP transport. `content_base64` still works for small files
+    * `request_media_upload` gets a short-lived upload link from the site (API plugin 1.1.37+), for chat clients like claude.ai and Claude Desktop where an attached image only reaches the model as a picture. The model shows the link, the user drops or pastes the file there, and the model then finds it with `list_page_media`. The link is tied to one page, runs as the API key's account and scopes, takes media files only and expires after 15 minutes
+    * `upload_chat_attachment` uploads a file attached in ChatGPT: the tool marks its `file` argument with `openai/fileParams`, so ChatGPT passes the attachment as a temporary download link, which grav-mcp downloads and adds to the page. Only public https addresses are downloaded, checked again when connecting, with at most three redirects and a 256 MB cap. The ChatGPT Mac app passes a link that needs the user's ChatGPT login, which no server can download, so when a download fails, or `file_path` isn't available, the error tells the model to use `request_media_upload` instead of writing out base64
+
 # v0.1.5
 ## 11/03/2026
 

@@ -2,7 +2,7 @@
 
 MCP server for [Grav CMS](https://getgrav.org) — AI-native content management via the Grav REST API.
 
-Exposes 71 semantic tools across 11 domains, 5 resources, and 6 workflow prompts, plus any tools your installed plugins publish. Supports all Grav API capabilities including pages, media, configuration, users, packages, system management, webhooks, blueprints, environment overrides, dashboard widgets, and dynamic plugin discovery.
+Exposes 73 semantic tools across 11 domains, 5 resources, and 6 workflow prompts, plus any tools your installed plugins publish. Supports all Grav API capabilities including pages, media, configuration, users, packages, system management, webhooks, blueprints, environment overrides, dashboard widgets, and dynamic plugin discovery.
 
 ## Prerequisites
 
@@ -53,6 +53,19 @@ npx grav-mcp --url https://mysite.com/api --key grav_abc123 --transport http --p
 | `GRAV_ENVIRONMENT` | `--environment` | No | Multi-environment override |
 | `GRAV_MCP_PLUGIN_TOOLS` | `--plugin-tools` | No | Which plugin-published tools to load: `all` (default), `none`, or a comma-separated list of plugin slugs |
 | `GRAV_MCP_CORE_TOOLS` | `--core-tools` | No | Which core tool groups to load: `all` (default), `none`, or a comma-separated list of `pages`, `multilingual`, `media`, `config`, `users`, `gpm`, `system`, `webhooks`, `blueprints`, `plugins`. `--core-tools none --plugin-tools kahunacart` gives an assistant only the store tools, which keeps its tool list (and context) small. `refresh_plugin_tools` is always loaded |
+| `GRAV_MCP_UPLOAD_ROOTS` | `--upload-root` | No | Folders the media upload tools may read `file_path` from (repeat the flag, or separate with `:`, `;` on Windows). Default: `~/.t3/userdata/attachments`, `~/Desktop`, `~/Downloads`, `~/Pictures` and the working directory (unless that's your home folder). `none` turns `file_path` off. stdio only |
+
+### Uploading images from chat
+
+An image attached in a chat reaches the model as a picture, not as bytes it can pass to a tool, so asking it to write the file out as base64 doesn't work. grav-mcp has three ways to get it to the site, and the tool descriptions tell the model which to use:
+
+| Client | How the file gets there | Tool |
+|---|---|---|
+| Clients that save attachments to disk and give the model the path (T3 Code, Claude Code, Codex), or a file the user names ("use ~/Downloads/photo.jpg") | grav-mcp reads the file and uploads it. Needs grav-mcp on the machine that has the file (stdio); the site can be anywhere | `upload_page_media` with `file_path` |
+| ChatGPT | ChatGPT passes the attachment to the tool as a download link, which grav-mcp downloads and uploads. The ChatGPT Mac app passes a link that needs your ChatGPT login, which no server can download, so there the tool falls back to an upload link | `upload_chat_attachment`, then `request_media_upload` |
+| Everything else, including claude.ai and Claude Desktop | grav-mcp gets a short-lived upload link from the site; the user opens it, drops or pastes the file, and the model then reads the page's media | `request_media_upload` (API plugin 1.1.37+) |
+
+`file_path` is checked before anything is read: the real path (after symlinks) must sit inside an upload root, nothing below the root may be hidden (`.env`, `.ssh/`), and the file must be an image, video, audio file or PDF. `upload_chat_attachment` only downloads from public https addresses (checked again at connect time, so a DNS change can't point it at an internal service). An upload link is tied to one page, runs as the API key's account with the key's scopes, takes images, video, audio and PDF only, and expires after 15 minutes. All three go through the same API as Admin2, so the site's PHP and Grav upload limits apply.
 
 ## Tools Reference
 
@@ -81,15 +94,17 @@ npx grav-mcp --url https://mysite.com/api --key grav_abc123 --transport http --p
 | `adopt_page_language` | Write | Rename an untyped page file (`default.md`) to `default.{lang}.md` in place |
 | `compare_translations` | Read | Side-by-side diff of two versions |
 
-### Media (8 tools)
+### Media (10 tools)
 
 | Tool | Type | Description |
 |---|---|---|
 | `list_page_media` | Read | Media files attached to a page |
-| `upload_page_media` | Write | Upload files (base64) to a page |
+| `upload_page_media` | Write | Upload files to a page, from a local path or base64 |
+| `request_media_upload` | Write | Get a short-lived link where the user uploads files to a page in their browser |
+| `upload_chat_attachment` | Write | Upload a file attached in ChatGPT to a page |
 | `delete_page_media` | Write | Delete media file from a page |
 | `list_site_media` | Read | Browse site media with folders/search |
-| `upload_site_media` | Write | Upload to site media folder |
+| `upload_site_media` | Write | Upload to site media folder, from a local path or base64 |
 | `delete_site_media` | Write | Delete site media file |
 | `create_media_folder` | Write | Create media subfolder |
 | `manage_media_folder` | Write | Rename or delete folder |

@@ -27,7 +27,8 @@ Steps:
    - Well-structured markdown content
    - Relevant taxonomy tags and categories from existing values
    - Published: true${args.lang ? `\n   - Language: ${args.lang}` : ''}
-5. Confirm the page was created successfully with get_page`,
+5. If images were attached or given as files, add them to the page: with upload_page_media and file_path when you have a path on this machine, with upload_chat_attachment when the chat client passes the attachment, otherwise with request_media_upload (give the user the link and wait for them to say they're done). Reference each image in the content as ![Alt text](filename), using list_page_media to get the names
+6. Confirm the page was created successfully with get_page`,
       },
     }],
   }));
